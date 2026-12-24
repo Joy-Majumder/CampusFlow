@@ -104,7 +104,7 @@ try {
   `);
   console.log(`\nPasswords: ${hashes.rows[0].argon2id}/${hashes.rows[0].total} accounts use Argon2id hashes (no plain-text passwords stored).`);
   console.log('\nNext steps:');
-  console.log('  1. Add your Neon DATABASE_URL to .env');
+  console.log('  1. Keep your Neon DATABASE_URL in .env (never commit .env)');
   console.log('  2. Run: npm start  →  http://localhost:3000');
   console.log('  3. Sign in with a demo account from the sign-in page');
   console.log('  4. Run: npm run verify  and  npm run db:explain (optional evidence)');

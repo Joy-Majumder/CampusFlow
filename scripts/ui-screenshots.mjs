@@ -13,6 +13,7 @@ const problems = [];
 async function makePage(viewport) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await context.newPage();
+  page.setDefaultTimeout(20000);
   page.on('console', (message) => {
     // 401 is the expected anonymous bootstrap probe before sign-in.
     if (message.type() === 'error' && !message.text().includes('401')) problems.push(`[console] ${message.text()}`);
@@ -38,14 +39,15 @@ async function signIn(page, demoIndex = 0) {
   await page.waitForSelector('#authScreen:not([hidden])');
   await page.locator('.demo-account').nth(demoIndex).click();
   await page.locator('#loginSubmit').click();
-  await page.waitForSelector('#app:not([hidden])', { timeout: 8000 });
-  await page.waitForSelector('#view .page-title', { timeout: 8000 });
+  await page.waitForSelector('#app:not([hidden])', { timeout: 20000 });
+  await page.waitForSelector('#view .page-title', { timeout: 20000 });
 }
 
 async function visit(page, route, name) {
   await page.locator(`.nav-item[data-route="${route}"]`).click();
   await page.waitForFunction((r) => location.hash === `#/${r}` && !!document.querySelector('#view .page-title'), route);
   await page.waitForSelector('#view .boot-state', { state: 'detached' }).catch(() => {});
+  if (route === 'reports') await page.locator('#reportPanel .pie-svg .pie-slice').first().waitFor();
   await page.waitForTimeout(500);
   await shot(page, name);
 }
@@ -98,6 +100,7 @@ async function visit(page, route, name) {
   ]) {
     await page.evaluate((r) => { location.hash = `#/${r}`; }, route);
     await page.waitForFunction((r) => location.hash === `#/${r}` && !!document.querySelector('#view .page-title'), route);
+    if (route === 'reports') await page.locator('#reportPanel .pie-svg .pie-slice').first().waitFor();
     await page.waitForTimeout(600);
     await shot(page, name);
   }
