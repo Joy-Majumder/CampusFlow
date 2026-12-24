@@ -1,17 +1,29 @@
 import { api } from '../api.js';
-import { esc, prettyField, pluralize } from '../format.js';
-import { icon, refreshIcons, toast } from '../ui.js';
+import { esc, labelFor, pluralize } from '../format.js';
+import { icon, refreshIcons, emptyState } from '../ui.js';
 
-const SQL_KEYWORDS = new Set([
-  'SELECT', 'FROM', 'WHERE', 'JOIN', 'INNER', 'LEFT', 'RIGHT', 'FULL', 'OUTER', 'ON', 'GROUP', 'BY',
-  'HAVING', 'ORDER', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR', 'NOT', 'EXISTS', 'IN', 'WITH', 'COUNT',
-  'AVG', 'SUM', 'MIN', 'MAX', 'ROUND', 'COALESCE', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'DISTINCT',
-  'FILTER', 'ASC', 'DESC', 'NULL', 'IS', 'NULLS', 'FIRST', 'LAST', 'OVER', 'PARTITION', 'TRUE', 'FALSE',
-  'INTERVAL', 'DATE_TRUNC', 'TO_CHAR', 'CAST',
-]);
+const PIE_COLORS = [
+  '#b7442b', '#1f3a31', '#c69b4b', '#4e6a7a', '#7c8c5c',
+  '#c3653f', '#75536b', '#3f7a72', '#a88b63', '#8f3b2a',
+  '#9b6b3f', '#5d6f8c', '#8a6f5a', '#6d8b74',
+];
 
-const WRAP_COLUMNS = new Set(['purpose', 'issue_title', 'issue_description', 'description']);
-const NUMERIC_PATTERN = /(^total|^confirmed|^pending|^completed|^cancelled|^requests|^active_|_count$|^average_|^confirmed_bookings)/;
+// Every report is visualised as a donut chart. Grouped reports count rows in a
+// category; value reports sum a numeric column from the SQL result.
+const REPORT_VIEWS = {
+  1: { groupBy: 'facility_name', chartTitle: 'Confirmed bookings by facility', centerLabel: 'bookings', unitPlural: 'confirmed bookings', unitSingular: 'confirmed booking' },
+  2: { groupBy: 'equipment_category', chartTitle: 'Allocations by equipment category', centerLabel: 'allocations', unitPlural: 'equipment allocations', unitSingular: 'equipment allocation' },
+  3: { groupBy: 'request_status', chartTitle: 'Assigned requests by status', centerLabel: 'requests', unitPlural: 'assigned requests', unitSingular: 'assigned request' },
+  4: { groupBy: 'facility_type', distinctBy: 'facility_name', chartTitle: 'Facilities by type', centerLabel: 'facilities', unitPlural: 'facilities', unitSingular: 'facility' },
+  5: { labelKey: 'full_name', valueKey: 'total_bookings', chartTitle: 'Bookings by frequent requester', centerLabel: 'bookings', unitPlural: 'bookings', unitSingular: 'booking' },
+  6: { labelKey: 'facility_name', valueKey: 'confirmed_bookings', chartTitle: 'Confirmed bookings among qualifying facilities', centerLabel: 'confirmed', unitPlural: 'confirmed bookings', unitSingular: 'confirmed booking' },
+  7: { labelKey: 'staff_member', valueKey: 'requests_handled', chartTitle: 'Requests handled by staff member', centerLabel: 'handled', unitPlural: 'handled requests', unitSingular: 'handled request' },
+  8: { groupBy: 'user_type', chartTitle: 'Users without bookings by role', centerLabel: 'users', unitPlural: 'users without bookings', unitSingular: 'user without a booking' },
+  9: { groupBy: 'room_type', chartTitle: 'Never-booked rooms by room type', centerLabel: 'rooms', unitPlural: 'unbooked rooms', unitSingular: 'unbooked room' },
+  10: { groupBy: 'equipment_category', chartTitle: 'Booking #3 equipment by category', centerLabel: 'items', unitPlural: 'equipment items', unitSingular: 'equipment item' },
+  11: { labelKey: 'facility_name', valueKey: 'confirmed_bookings', chartTitle: 'Above-average facilities by confirmed bookings', centerLabel: 'confirmed', unitPlural: 'confirmed bookings', unitSingular: 'confirmed booking' },
+  12: { labelKey: 'month', valueKey: 'total_bookings', chartTitle: 'Total bookings by month', centerLabel: 'bookings', unitPlural: 'bookings', unitSingular: 'booking' },
+};
 
 let selectedQueryId = 1;
 
@@ -19,91 +31,149 @@ function queryRef(id) {
   return String(id).padStart(2, '0');
 }
 
-function highlightSql(sql) {
-  const tokenRe = /--[^\n]*|'(?:[^']|'')*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b/g;
-  let output = '';
-  let lastIndex = 0;
-  let match;
+function formatNumber(value) {
+  return Number(value || 0).toLocaleString('en-US');
+}
 
-  while ((match = tokenRe.exec(sql)) !== null) {
-    output += esc(sql.slice(lastIndex, match.index));
-    const token = match[0];
-    if (token.startsWith('--')) {
-      output += `<span class="sql-comment">${esc(token)}</span>`;
-    } else if (token.startsWith("'")) {
-      output += `<span class="sql-str">${esc(token)}</span>`;
-    } else if (/^\d/.test(token)) {
-      output += `<span class="sql-num">${esc(token)}</span>`;
-    } else if (SQL_KEYWORDS.has(token.toUpperCase())) {
-      output += `<span class="sql-kw">${esc(token)}</span>`;
-    } else {
-      output += esc(token);
+function formatPercent(value, total) {
+  if (!total) return '0%';
+  const pct = (Number(value) / Number(total)) * 100;
+  const digits = pct >= 10 || Number.isInteger(Number(pct.toFixed(1))) ? 0 : 1;
+  return `${pct.toFixed(digits)}%`;
+}
+
+function displaySliceLabel(groupBy, key) {
+  if (groupBy === 'request_status') return labelFor('maintenance', key);
+  if (groupBy === 'user_type') return labelFor('userType', key);
+  if (groupBy === 'facility_type') return labelFor('facility', key);
+  return key;
+}
+
+function buildSlices(data, view) {
+  if (view.groupBy) {
+    const buckets = new Map();
+    const distinct = view.distinctBy ? new Map() : null;
+    for (const row of data.rows) {
+      const raw = row[view.groupBy];
+      const key = raw === null || raw === undefined || raw === '' ? 'Unspecified' : String(raw);
+      if (distinct) {
+        if (!distinct.has(key)) distinct.set(key, new Set());
+        distinct.get(key).add(String(row[view.distinctBy] ?? JSON.stringify(row)));
+      } else {
+        buckets.set(key, (buckets.get(key) || 0) + 1);
+      }
     }
-    lastIndex = match.index + token.length;
+    if (distinct) for (const [key, set] of distinct) buckets.set(key, set.size);
+    return [...buckets.entries()]
+      .map(([key, value]) => ({ label: displaySliceLabel(view.groupBy, key), value }))
+      .filter((slice) => slice.value > 0)
+      .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
   }
-  output += esc(sql.slice(lastIndex));
-  return output;
+
+  const totals = new Map();
+  for (const row of data.rows) {
+    const label = String(row[view.labelKey] ?? 'Unknown');
+    const value = Number(row[view.valueKey]) || 0;
+    totals.set(label, (totals.get(label) || 0) + value);
+  }
+  return [...totals.entries()]
+    .map(([label, value]) => ({ label, value }))
+    .filter((slice) => slice.value > 0)
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
 }
 
-function formatCell(value) {
-  if (value === null || value === undefined) return '<span class="muted">—</span>';
-  if (typeof value === 'object') return esc(JSON.stringify(value));
-  return esc(value);
-}
+function donutSvg(slices, total, centerLabel, chartTitle) {
+  const size = 168;
+  const cx = 84;
+  const cy = 84;
+  const radius = 60;
+  const stroke = 24;
+  const circumference = 2 * Math.PI * radius;
+  const gap = slices.length > 1 ? 2.4 : 0;
+  let offset = 0;
 
-function resultTableHtml(data) {
-  if (!data.rows || data.rows.length === 0) {
-    return `<div class="result-table-wrap"><div class="table-empty">This query returned no rows.</div></div>`;
-  }
-  const columnInfo = data.columns.map((column) => ({
-    column,
-    numeric: typeof data.rows[0][column] === 'number' || NUMERIC_PATTERN.test(column),
-    wrap: WRAP_COLUMNS.has(column),
-  }));
+  const arcs = slices.map((slice, index) => {
+    const fraction = total > 0 ? slice.value / total : 0;
+    const arcLength = fraction * circumference;
+    const dash = Math.max(arcLength - gap, 0);
+    const color = PIE_COLORS[index % PIE_COLORS.length];
+    const pct = formatPercent(slice.value, total);
+    const circle = `<circle class="pie-slice" cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-dasharray="${dash.toFixed(2)} ${circumference.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"><title>${esc(slice.label)}: ${esc(formatNumber(slice.value))} (${pct})</title></circle>`;
+    offset += arcLength;
+    return circle;
+  }).join('');
+
+  const aria = slices.map((slice) => `${slice.label}: ${slice.value} (${formatPercent(slice.value, total)})`).join(', ');
   return `
-    <div class="result-table-wrap">
-      <table class="data-table data-table--dense">
-        <thead>
-          <tr>${columnInfo.map(({ column, numeric }) => `<th scope="col"${numeric ? ' class="num" style="text-align:right"' : ''}>${esc(prettyField(column))}</th>`).join('')}</tr>
-        </thead>
-        <tbody>
-          ${data.rows.map((row) => `
-            <tr>
-              ${columnInfo.map(({ column, numeric, wrap }) => {
-                const classes = [wrap ? 'wrap' : '', numeric ? 'num' : ''].filter(Boolean).join(' ');
-                return `<td${classes ? ` class="${classes}"` : ''}>${formatCell(row[column])}</td>`;
-              }).join('')}
-            </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>`;
+    <svg class="pie-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(chartTitle)}. ${esc(aria)}">
+      <circle class="pie-track" cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke-width="${stroke}"></circle>
+      ${arcs}
+      <text class="pie-value" x="${cx}" y="${cy - 2}" text-anchor="middle">${esc(formatNumber(total))}</text>
+      <text class="pie-label" x="${cx}" y="${cy + 16}" text-anchor="middle">${esc(centerLabel)}</text>
+    </svg>`;
 }
 
-function resultHtml(data) {
+function insightHtml(slices, total, view) {
+  if (slices.length === 0 || total === 0) return '';
+  const top = slices[0];
+  const pct = formatPercent(top.value, total);
+  let text;
+  if (slices.length === 1) {
+    text = `<strong>${esc(top.label)}</strong> is the only group in this result: ${esc(formatNumber(total))} ${esc(view.unitPlural)}.`;
+  } else {
+    const rest = total - top.value;
+    const otherGroups = slices.length - 1;
+    text = `<strong>${esc(top.label)}</strong> is the largest slice at ${esc(formatNumber(top.value))} of ${esc(formatNumber(total))} ${esc(view.unitPlural)} (${esc(pct)}). The other ${otherGroups === 1 ? 'group accounts' : 'groups account'} for ${esc(formatNumber(rest))}.`;
+  }
+  return `<div class="report-insight">${icon('info')}<span>${text}</span></div>`;
+}
+
+function reportHtml(data, view) {
+  const slices = buildSlices(data, view);
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+
+  if (slices.length === 0) {
+    return `
+      <div class="report-head">
+        <h2>${esc(data.title)}</h2>
+        <p>${esc(data.description)}</p>
+        <div class="report-meta">
+          <span class="code-tag">Report ${esc(queryRef(data.id))}</span>
+          <span class="code-tag">${esc(data.technique)}</span>
+        </div>
+      </div>
+      ${emptyState({ iconName: 'inbox', title: 'No data to chart', text: 'This report returned no rows for the current database state.' })}`;
+  }
+
   return `
     <div class="report-head">
       <h2>${esc(data.title)}</h2>
       <p>${esc(data.description)}</p>
       <div class="report-meta">
-        <span class="code-tag">Query ${esc(queryRef(data.id))}</span>
+        <span class="code-tag">Report ${esc(queryRef(data.id))}</span>
         <span class="code-tag">${esc(data.technique)}</span>
-        <span class="code-tag">PostgreSQL</span>
+        <span class="code-tag">${esc(pluralize(data.row_count, 'row'))}</span>
       </div>
     </div>
-    <div class="sql-block">
-      <div class="sql-block-head">
-        <span>SQL · live query from sql/06_queries.sql</span>
-        <button class="copy-btn" type="button" id="copySqlBtn">${icon('copy')}<span>Copy</span></button>
+    <div class="report-visual">
+      <div class="pie-figure">
+        <h3 class="pie-title">${esc(view.chartTitle)}</h3>
+        ${donutSvg(slices, total, view.centerLabel, view.chartTitle)}
       </div>
-      <pre class="sql-code"><code>${highlightSql(data.sql)}</code></pre>
+      <ol class="pie-legend" aria-label="${esc(view.chartTitle)} legend">
+        ${slices.map((slice, index) => {
+          const color = PIE_COLORS[index % PIE_COLORS.length];
+          return `
+            <li class="pie-legend-row">
+              <span class="pie-swatch" style="background:${color}" aria-hidden="true"></span>
+              <span class="pie-legend-label" title="${esc(slice.label)}">${esc(slice.label)}</span>
+              <span class="pie-legend-value">${esc(formatNumber(slice.value))}</span>
+              <span class="pie-legend-pct">${esc(formatPercent(slice.value, total))}</span>
+            </li>`;
+        }).join('')}
+      </ol>
     </div>
-    <div class="result-section">
-      <div class="result-head">
-        <h3>Result</h3>
-        <span class="result-count">${esc(pluralize(data.row_count, 'row'))}</span>
-      </div>
-      ${resultTableHtml(data)}
-    </div>`;
+    ${insightHtml(slices, total, view)}`;
 }
 
 export async function renderReports(root, ctx) {
@@ -116,19 +186,19 @@ export async function renderReports(root, ctx) {
     <div class="page-head">
       <div class="page-head-copy">
         <h1 class="page-title">Reports</h1>
-        <p class="page-subtitle">Twelve ready queries against the live database. Each report shows its SQL and current result.</p>
+        <p class="page-subtitle">Twelve live reports as charts. Each pie shows the current result breakdown from the database.</p>
       </div>
     </div>
 
     <div class="reports-layout">
-      <aside class="panel query-panel" aria-label="Query library">
+      <aside class="panel query-panel" aria-label="Report library">
         <div class="panel-head">
           <div>
-            <h2>Query library</h2>
-            <p>${esc(pluralize(queries.length, 'query'))} · joins, aggregates and subqueries</p>
+            <h2>Report library</h2>
+            <p>${esc(pluralize(queries.length, 'report'))} · joins, aggregates and subqueries</p>
           </div>
         </div>
-        <div class="query-list" id="queryList" role="tablist" aria-label="Report queries" aria-orientation="vertical">
+        <div class="query-list" id="queryList" role="tablist" aria-label="Reports" aria-orientation="vertical">
           ${queries.map((query) => `
             <button class="query-item${query.id === selectedQueryId ? ' is-active' : ''}" type="button" role="tab"
                     aria-selected="${query.id === selectedQueryId}" data-query-id="${query.id}">
@@ -148,25 +218,13 @@ export async function renderReports(root, ctx) {
   const panel = root.querySelector('#reportPanel');
   const cache = new Map();
 
-  function bindResult(data) {
-    panel.querySelector('#copySqlBtn')?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(data.sql);
-        toast('SQL copied to clipboard');
-      } catch {
-        toast('Could not copy automatically. Select the SQL text instead.', 'error');
-      }
-    });
-  }
-
   function paintResult(data) {
-    panel.innerHTML = resultHtml(data);
+    panel.innerHTML = reportHtml(data, REPORT_VIEWS[data.id] || {});
     refreshIcons();
-    bindResult(data);
   }
 
   function paintLoading(id) {
-    panel.innerHTML = `<div class="result-loading" style="padding:24px" role="status">${icon('loader-circle', 'spin')}<span>Running query ${esc(queryRef(id))}</span></div>`;
+    panel.innerHTML = `<div class="result-loading" style="padding:24px" role="status">${icon('loader-circle', 'spin')}<span>Loading report ${esc(queryRef(id))}</span></div>`;
     refreshIcons();
   }
 

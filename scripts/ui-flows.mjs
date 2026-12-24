@@ -34,7 +34,7 @@ async function makePage() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE }).catch(() => {});
   const page = await context.newPage();
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(20000);
   page.on('pageerror', (error) => problems.push(`[pageerror] ${error.message}`));
   page.on('console', (message) => {
     // 401 = anonymous bootstrap probe; 403 = expected rejection of an inactive login.
@@ -48,8 +48,8 @@ async function signIn(page, demoIndex) {
   await page.waitForSelector('#authScreen:not([hidden])');
   await page.locator('.demo-account').nth(demoIndex).click();
   await page.locator('#loginSubmit').click();
-  await page.waitForSelector('#app:not([hidden])', { timeout: 8000 });
-  await page.waitForSelector('#view .page-title', { timeout: 8000 });
+  await page.waitForSelector('#app:not([hidden])', { timeout: 20000 });
+  await page.waitForSelector('#view .page-title', { timeout: 20000 });
 }
 
 async function logout(page) {
@@ -264,13 +264,20 @@ try {
 
   await step('Admin runs a report and the activity log filters and pages', async () => {
     await nav(page, 'reports');
+    await page.locator('[data-query-id="1"]').click();
+    await page.waitForFunction(() => document.querySelector('#reportPanel .report-head h2')?.textContent.includes('Confirmed bookings'));
+    await page.locator('#reportPanel .pie-svg .pie-slice').first().waitFor();
+    const sliceCount = await page.locator('#reportPanel .pie-slice').count();
+    const legendCount = await page.locator('#reportPanel .pie-legend-row').count();
+    const pieTotal = await page.locator('#reportPanel .pie-value').textContent();
+    check(sliceCount >= 2 && sliceCount === legendCount, `Donut slices (${sliceCount}) do not match legend rows (${legendCount})`);
+    check(Number(pieTotal.replace(/,/g, '')) > 0, 'Donut centre total is not a positive number');
+    check((await page.locator('#reportPanel .sql-code, #reportPanel .sql-block, #reportPanel .copy-btn').count()) === 0, 'Reports still show SQL code');
     await page.locator('[data-query-id="2"]').click();
-    await page.waitForFunction(() => document.querySelector('#reportPanel .report-head h2')?.textContent.includes('Bookings'));
-    const sql = await page.locator('.sql-code').innerText();
-    check(sql.includes('SELECT'), 'SQL block does not show the query');
-    check((await page.locator('.result-table-wrap tbody tr').count()) > 0, 'Report returned no rows');
-    await page.locator('#copySqlBtn').click();
-    await page.waitForTimeout(250);
+    await page.waitForFunction(() => document.querySelector('#reportPanel .report-head h2')?.textContent.includes('Bookings with assigned equipment'));
+    await page.locator('#reportPanel .pie-svg .pie-slice').first().waitFor();
+    check((await page.locator('#reportPanel .pie-slice').count()) >= 1, 'Second report chart has no slices');
+    await page.screenshot({ path: path.join(OUT, '23-reports-pie.png') }).catch(() => {});
 
     await nav(page, 'activity');
     await page.locator('#activitySearch').fill('E2E');

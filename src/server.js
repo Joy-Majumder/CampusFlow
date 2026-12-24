@@ -103,15 +103,19 @@ app.use((error, _req, res, _next) => {
   return res.status(500).json({ error: 'Something went wrong on the server. Check the server log.' });
 });
 
-const server = app.listen(port, () => {
-  console.log(`CampusFlow is running at http://localhost:${port}`);
-});
+export default app;
 
-async function shutdown() {
-  server.close(async () => {
-    await pool.end().catch(() => {});
-    process.exit(0);
+if (!process.env.VERCEL) {
+  const server = app.listen(port, () => {
+    console.log(`CampusFlow is running at http://localhost:${port}`);
   });
+
+  async function shutdown() {
+    server.close(async () => {
+      await pool.end().catch(() => {});
+      process.exit(0);
+    });
+  }
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
