@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { pool, getDbInfo } from './db.js';
 import { loadUser } from './auth.js';
+import { publicRouter } from './routes/public.js';
 import { authRouter } from './routes/auth.js';
 import { coreRouter } from './routes/core.js';
 import { bookingsRouter } from './routes/bookings.js';
@@ -37,8 +38,9 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-// Login and logout manage their own session cookie; every other /api route
-// requires a live session row and an active account.
+// Public landing-page summary and the authentication endpoints run before the
+// session gate. Every other /api route needs a live session row and active account.
+app.use('/api/public', publicRouter);
 app.use('/api/auth', authRouter);
 
 app.use('/api', loadUser);

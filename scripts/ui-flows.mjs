@@ -44,8 +44,12 @@ async function makePage() {
 }
 
 async function signIn(page, demoIndex) {
-  await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('#authScreen:not([hidden])');
+  if (!(await page.locator('#authScreen').isVisible())) {
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#homeScreen:not([hidden])');
+    await page.locator('.home-signin').click();
+    await page.waitForSelector('#authScreen:not([hidden])');
+  }
   await page.locator('.demo-account').nth(demoIndex).click();
   await page.locator('#loginSubmit').click();
   await page.waitForSelector('#app:not([hidden])', { timeout: 20000 });
@@ -81,6 +85,17 @@ async function toastText(page, text) {
 const page = await makePage();
 
 try {
+  await step('Home page opens with live campus figures', async () => {
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#homeScreen:not([hidden])');
+    await page.waitForFunction(() => document.querySelector('[data-stat="rooms"]')?.textContent.trim() !== '—');
+    const stats = await page.locator('#homeScreen [data-stat]').allTextContents();
+    check(stats.length === 4 && stats.every((value) => Number(value.replace(/,/g, '')) > 0), 'Home page figures did not load from the database');
+    check((await page.locator('#homeScreen .hero-copy h1').count()) === 1, 'Home page headline is missing');
+    await page.locator('.home-signin').click();
+    await page.waitForSelector('#authScreen:not([hidden])');
+  });
+
   await step('Admin signs in with the demo account', async () => {
     await signIn(page, 0);
     const name = await page.locator('#accountName').textContent();
@@ -411,6 +426,8 @@ try {
 
   await step('Inactive account cannot sign in', async () => {
     await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#homeScreen:not([hidden])');
+    await page.locator('.home-signin').click();
     await page.waitForSelector('#authScreen:not([hidden])');
     await page.locator('#loginEmail').fill(USER_EMAIL);
     await page.locator('#loginPassword').fill('E2eTest#2026');

@@ -34,9 +34,15 @@ async function shot(page, name) {
   console.log('shot', name);
 }
 
-async function signIn(page, demoIndex = 0) {
-  await page.goto(BASE, { waitUntil: 'networkidle' });
+async function openSignIn(page) {
+  if (await page.locator('#authScreen').isVisible()) return;
+  await page.waitForSelector('#homeScreen:not([hidden])');
+  await page.locator('.home-signin').click();
   await page.waitForSelector('#authScreen:not([hidden])');
+}
+
+async function signIn(page, demoIndex = 0) {
+  await openSignIn(page);
   await page.locator('.demo-account').nth(demoIndex).click();
   await page.locator('#loginSubmit').click();
   await page.waitForSelector('#app:not([hidden])', { timeout: 20000 });
@@ -56,7 +62,14 @@ async function visit(page, route, name) {
 {
   const { context, page } = await makePage({ width: 1440, height: 900 });
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('#authScreen:not([hidden])');
+  await page.waitForSelector('#homeScreen:not([hidden])');
+  await page.waitForFunction(() => document.querySelector('[data-stat="rooms"]')?.textContent.trim() !== '—');
+  await page.waitForTimeout(700);
+  await shot(page, '24-home-desktop');
+  await settle(page);
+  await page.screenshot({ path: path.join(OUT, '24-home-desktop-full.png'), fullPage: true });
+  console.log('shot 24-home-desktop-full');
+  await openSignIn(page);
   await page.waitForTimeout(600);
   await shot(page, '01-login-desktop');
 
@@ -82,7 +95,14 @@ async function visit(page, route, name) {
 {
   const { context, page } = await makePage({ width: 390, height: 844 });
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('#authScreen:not([hidden])');
+  await page.waitForSelector('#homeScreen:not([hidden])');
+  await page.waitForFunction(() => document.querySelector('[data-stat="rooms"]')?.textContent.trim() !== '—');
+  await page.waitForTimeout(700);
+  await shot(page, '25-home-mobile');
+  await settle(page);
+  await page.screenshot({ path: path.join(OUT, '25-home-mobile-full.png'), fullPage: true });
+  console.log('shot 25-home-mobile-full');
+  await openSignIn(page);
   await shot(page, '10-login-mobile');
   await signIn(page, 0);
   await shot(page, '11-dashboard-admin-mobile');

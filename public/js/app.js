@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { esc, initials, formatDateShort } from './format.js';
+import { esc, initials, formatDateShort, formatDateLong } from './format.js';
 import { icon, refreshIcons, toast, closeModal, setBusy } from './ui.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderSpaces } from './pages/spaces.js';
@@ -41,6 +41,7 @@ const state = {
 const elements = {
   app: document.getElementById('app'),
   bootOverlay: document.getElementById('bootOverlay'),
+  homeScreen: document.getElementById('homeScreen'),
   authScreen: document.getElementById('authScreen'),
   loginForm: document.getElementById('loginForm'),
   loginEmail: document.getElementById('loginEmail'),
@@ -91,6 +92,7 @@ function showAuth(message = '') {
   state.user = null;
   closeModal();
   if (elements.bootOverlay) elements.bootOverlay.hidden = true;
+  if (elements.homeScreen) elements.homeScreen.hidden = true;
   if (elements.app) elements.app.hidden = true;
   elements.authScreen.hidden = false;
   elements.loginPassword.value = '';
@@ -99,6 +101,8 @@ function showAuth(message = '') {
   elements.togglePassword.setAttribute('aria-pressed', 'false');
   if (message) showLoginError(message);
   else if (!message) clearLoginError();
+  if (window.location.hash !== '#/signin') history.replaceState(null, '', '#/signin');
+  window.scrollTo(0, 0);
   refreshIcons();
   document.title = 'Sign in · CampusFlow';
   setTimeout(() => elements.loginEmail.focus(), 30);
@@ -106,31 +110,62 @@ function showAuth(message = '') {
 
 function showApp() {
   elements.bootOverlay.hidden = true;
+  if (elements.homeScreen) elements.homeScreen.hidden = true;
   elements.authScreen.hidden = true;
   elements.app.hidden = false;
 }
 
-function showOffline(error) {
-  elements.bootOverlay.hidden = true;
-  elements.authScreen.hidden = true;
-  elements.app.hidden = true;
-  const section = document.createElement('section');
-  section.className = 'auth-panel offline-panel';
-  section.innerHTML = `
-    <div class="auth-card">
-      <div class="auth-head">
-        <h2>CampusFlow cannot reach its database</h2>
-        <p>${esc(error?.message || 'The server did not answer.')}</p>
-      </div>
-      <div class="form-note" style="margin-top:20px">
-        ${icon('info')}
-        <span>Set <code>DATABASE_URL</code> in <code>.env</code>, run <code>npm run db:setup</code>, then restart the app with <code>npm start</code>.</span>
-      </div>
-      <button class="btn btn-primary auth-submit" type="button" id="offlineRetry" style="margin-top:20px">Try again</button>
-    </div>`;
-  document.body.appendChild(section);
+// ---------------------------------------------------------------------------
+// Public home page
+// ---------------------------------------------------------------------------
+let homeOverviewToken = 0;
+
+async function loadHomeOverview() {
+  if (!elements.homeScreen) return;
+  const token = ++homeOverviewToken;
+  const liveText = document.getElementById('heroLiveText');
+  const liveDot = document.getElementById('heroLiveDot');
+  const boardDate = document.getElementById('boardDate');
+  const boardLiveDot = document.getElementById('boardLiveDot');
+  const boardLiveText = document.getElementById('boardLiveText');
+
+  try {
+    const response = await fetch('/api/public/overview', { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('Overview unavailable');
+    const data = await response.json();
+    if (token !== homeOverviewToken || elements.homeScreen.hidden) return;
+
+    elements.homeScreen.querySelectorAll('[data-stat]').forEach((node) => {
+      const value = data.stats?.[node.dataset.stat];
+      if (value !== undefined && value !== null) node.textContent = Number(value).toLocaleString('en-US');
+    });
+    if (liveText) liveText.textContent = `Live database · ${data.db.database} · PostgreSQL ${data.db.version}`;
+    liveDot?.classList.remove('live-dot--idle', 'is-down');
+    boardLiveDot?.classList.remove('live-dot--idle', 'is-down');
+    if (boardLiveText) boardLiveText.textContent = 'Live';
+    if (boardDate && data.today) boardDate.textContent = formatDateLong(data.today);
+  } catch {
+    if (token !== homeOverviewToken || elements.homeScreen.hidden) return;
+    if (liveText) liveText.textContent = 'The campus register is not reachable right now';
+    liveDot?.classList.remove('live-dot--idle');
+    liveDot?.classList.add('is-down');
+    boardLiveDot?.classList.remove('live-dot--idle');
+    boardLiveDot?.classList.add('is-down');
+    if (boardLiveText) boardLiveText.textContent = 'Offline';
+  }
+}
+
+function showHome() {
+  state.user = null;
+  closeModal();
+  if (elements.bootOverlay) elements.bootOverlay.hidden = true;
+  if (elements.authScreen) elements.authScreen.hidden = true;
+  if (elements.app) elements.app.hidden = true;
+  if (elements.homeScreen) elements.homeScreen.hidden = false;
+  window.scrollTo(0, 0);
   refreshIcons();
-  document.getElementById('offlineRetry')?.addEventListener('click', () => window.location.reload());
+  document.title = 'CampusFlow · UIU campus operations';
+  loadHomeOverview();
 }
 
 function bindAuthEvents() {
@@ -176,8 +211,17 @@ function bindAuthEvents() {
   });
 
   window.addEventListener('campusflow:unauthorized', () => {
-    if (elements.authScreen.hidden === false) return;
+    // The first /bootstrap probe returns 401 for guests, which shows the public
+    // home page; only notify when a signed-in session actually expires.
+    if (!state.user || elements.authScreen.hidden === false) return;
     showAuth('Your session has ended. Sign in again.');
+  });
+
+  // Guests move between the public home page and the sign-in screen by hash.
+  window.addEventListener('hashchange', () => {
+    if (state.user) return;
+    if (window.location.hash === '#/signin') showAuth();
+    else if (elements.homeScreen?.hidden) showHome();
   });
 }
 
@@ -412,13 +456,13 @@ async function init() {
   try {
     await bootApp({ freshLogin: false });
   } catch (error) {
-    if (error.status === 401) {
-      showAuth();
-    } else if (error.status === 403) {
+    if (error.status === 403) {
       await api('/auth/logout', { method: 'POST' }).catch(() => {});
       showAuth(error.message);
+    } else if (error.status === 401 && window.location.hash === '#/signin') {
+      showAuth();
     } else {
-      showOffline(error);
+      showHome();
     }
   }
 }

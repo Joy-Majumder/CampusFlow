@@ -8,6 +8,7 @@
   <title>CampusFlow</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314201b'/%3E%3Cpath d='M8 8h9v7H8zM17 8h7v15h-7zM8 15h9v8H8z' fill='none' stroke='%23f0ede4' stroke-width='1.8'/%3E%3Crect x='19' y='20' width='4' height='4' rx='1' fill='%23e0643f'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/home.css">
   <link rel="stylesheet" href="/css/auth.css">
   <link rel="stylesheet" href="/css/pages.css">
 </head>
@@ -26,10 +27,325 @@
     <div class="boot-line"><i data-lucide="loader-circle" class="spin"></i><span>Checking your session</span></div>
   </div>
 
+  <!-- Public home page ----------------------------------------------------- -->
+  <section id="homeScreen" class="home" aria-labelledby="homeTitle" hidden>
+    <header class="home-nav">
+      <div class="home-nav-inner">
+        <a class="brand home-brand" href="#/" aria-label="CampusFlow home">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2.75" y="2.75" width="26.5" height="26.5" rx="8" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width="1.5"/>
+            <path d="M9 9h8v6H9zM17 9h6v14h-6zM9 15h8v8H9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <rect x="19.25" y="20.25" width="3.5" height="3.5" rx="1" fill="#e0643f"/>
+          </svg>
+          <span class="brand-copy">
+            <span class="brand-name">CampusFlow</span>
+            <span class="brand-sub">UIU campus operations</span>
+          </span>
+        </a>
+        <nav class="home-links" aria-label="Home page sections">
+          <a href="#how">How it works</a>
+          <a href="#roles">Roles</a>
+          <a href="#register">Register</a>
+        </nav>
+        <a class="btn btn-primary home-signin" href="#/signin"><i data-lucide="log-in"></i><span>Sign in</span></a>
+      </div>
+    </header>
+
+    <main class="home-main">
+      <section class="home-hero" aria-labelledby="homeTitle">
+        <div class="hero-copy">
+          <p class="hero-kicker">United International University</p>
+          <h1 id="homeTitle">Rooms, equipment and repairs on one campus plan</h1>
+          <p class="hero-lede">CampusFlow gives students, faculty and campus staff one desk to request a room, allocate equipment and close a repair. Every record stays in one PostgreSQL database, with an audit trail attached.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary hero-primary" href="#/signin"><span>Sign in to CampusFlow</span><i data-lucide="arrow-right"></i></a>
+            <a class="hero-secondary" href="#how"><span>See how it works</span><i data-lucide="arrow-down"></i></a>
+          </div>
+          <p class="hero-live" id="heroLive" aria-live="polite">
+            <span class="live-dot live-dot--idle" id="heroLiveDot"></span>
+            <span id="heroLiveText">Connecting to the campus register</span>
+          </p>
+        </div>
+
+        <div class="campus-board" role="group" aria-label="Campus board preview">
+          <div class="board-head">
+            <div>
+              <span class="board-title">Campus board</span>
+              <span class="board-date" id="boardDate">Today at UIU</span>
+            </div>
+            <span class="board-live mono" id="boardLive">
+              <span class="live-dot live-dot--idle" id="boardLiveDot"></span>
+              <span id="boardLiveText">Connecting</span>
+            </span>
+          </div>
+
+          <div class="board-body">
+            <figure class="board-plan">
+              <div class="board-plan-sheet">
+                <div class="plan-sheet-head">
+                  <span>Level 3 · CSE Innovation Centre</span>
+                  <span class="mono">Plan 03</span>
+                </div>
+                <svg class="plan-svg" viewBox="0 0 380 310" role="img" aria-label="Floor plan of CSE Innovation Centre with Seminar Room CSE-305 highlighted">
+                  <path class="plan-dim" d="M20 26 H360 M20 22 V30 M360 22 V30"/>
+                  <text class="plan-dim-text" x="190" y="20" text-anchor="middle">34 m</text>
+                  <rect class="plan-room plan-room--active" x="105" y="48" width="85" height="98" rx="1"/>
+                  <rect class="plan-wall" x="20" y="48" width="340" height="224"/>
+                  <path class="plan-wall plan-wall--thin" d="M20 146 H360 M20 170 H360 M105 48 V146 M190 48 V146 M275 48 V146 M140 170 V272 M250 170 V272"/>
+                  <g class="plan-door">
+                    <path d="M68 146 V134 M68 134 A12 12 0 0 1 80 146"/>
+                    <path d="M238 146 V134 M238 134 A12 12 0 0 1 250 146"/>
+                    <path d="M322 146 V134 M322 134 A12 12 0 0 1 334 146"/>
+                    <path d="M96 170 V182 M96 182 A12 12 0 0 0 108 170"/>
+                  </g>
+                  <path class="plan-door plan-door--active" d="M150 146 V134 M150 134 A12 12 0 0 1 162 146"/>
+                  <text class="plan-label plan-label--strong" x="62" y="90" text-anchor="middle">CSE-301</text>
+                  <text class="plan-sub" x="62" y="104" text-anchor="middle">Classroom · 48</text>
+                  <text class="plan-label plan-label--strong plan-label--active" x="147" y="90" text-anchor="middle">CSE-305</text>
+                  <text class="plan-sub plan-sub--active" x="147" y="104" text-anchor="middle">Seminar · 28</text>
+                  <text class="plan-label plan-label--strong" x="232" y="90" text-anchor="middle">CSE-210</text>
+                  <text class="plan-sub" x="232" y="104" text-anchor="middle">Computer lab · 36</text>
+                  <text class="plan-label plan-label--strong" x="317" y="90" text-anchor="middle">CSE-402</text>
+                  <text class="plan-sub" x="317" y="104" text-anchor="middle">Lecture hall · 60</text>
+                  <text class="plan-label" x="190" y="162" text-anchor="middle">Corridor</text>
+                  <text class="plan-label plan-label--strong" x="80" y="214" text-anchor="middle">CSE-118</text>
+                  <text class="plan-sub" x="80" y="228" text-anchor="middle">Classroom · 40</text>
+                  <text class="plan-label" x="195" y="214" text-anchor="middle">Lift &amp; stair</text>
+                  <text class="plan-sub" x="195" y="228" text-anchor="middle">Service core</text>
+                  <text class="plan-label" x="305" y="214" text-anchor="middle">Store</text>
+                  <text class="plan-sub" x="305" y="228" text-anchor="middle">Equipment</text>
+                  <path class="plan-dim" d="M20 296 H80 M20 292 V300 M50 292 V300 M80 292 V300"/>
+                  <text class="plan-dim-text" x="88" y="299">5 m</text>
+                  <path class="plan-dim" d="M346 302 V282 M340 290 L346 282 L352 290"/>
+                  <text class="plan-north" x="358" y="294">N</text>
+                </svg>
+              </div>
+            </figure>
+
+            <div class="board-side">
+              <p class="board-side-label">On the desk</p>
+              <ul class="board-tasks">
+                <li class="board-task">
+                  <div class="board-task-top">
+                    <span class="room-plate">CSE-305</span>
+                    <span class="status status--amber">Pending</span>
+                  </div>
+                  <span class="board-task-title">Competitive programming mock</span>
+                  <span class="board-task-meta">Nusrat Jahan · 15:00–16:30</span>
+                </li>
+                <li class="board-task">
+                  <div class="board-task-top">
+                    <span class="room-plate">CSE-210</span>
+                    <span class="status status--green">Confirmed</span>
+                  </div>
+                  <span class="board-task-title">Data structures study circle</span>
+                  <span class="board-task-meta">CSE Society · 11:00–12:30</span>
+                </li>
+                <li class="board-task">
+                  <div class="board-task-top">
+                    <span class="room-plate">CSE-402</span>
+                    <span class="status status--blue">In progress</span>
+                  </div>
+                  <span class="board-task-title">Projector image flickers</span>
+                  <span class="board-task-meta">Rashed Karim · open since 09:20</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <dl class="board-stats" aria-label="Live campus register">
+            <div class="board-stat"><dt>Facilities</dt><dd data-stat="facilities">—</dd></div>
+            <div class="board-stat"><dt>Rooms ready</dt><dd data-stat="rooms_ready">—</dd></div>
+            <div class="board-stat"><dt>Equipment</dt><dd data-stat="equipment">—</dd></div>
+            <div class="board-stat"><dt>Confirmed bookings</dt><dd data-stat="confirmed_bookings">—</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="home-section home-how" id="how" aria-labelledby="howTitle">
+        <div class="section-intro">
+          <div>
+            <p class="section-kicker">How it works</p>
+            <h2 id="howTitle">From request to signed-off record</h2>
+          </div>
+          <p>Three everyday workflows share the same rooms, people and equipment records. A change in one place shows up everywhere else, and every decision keeps its audit line.</p>
+        </div>
+
+        <ol class="flow-list">
+          <li class="flow-row">
+            <span class="flow-index mono">01</span>
+            <div class="flow-copy">
+              <h3>Book a room</h3>
+              <p>Pick a space from the campus plan and send the date, time and purpose. An administrator approves the request after the database checks for a clash on that room and time.</p>
+              <ol class="flow-steps" aria-label="Booking steps">
+                <li>Request</li>
+                <li>Conflict check</li>
+                <li>Confirmed</li>
+              </ol>
+            </div>
+            <div class="flow-art">
+              <div class="flow-slip ticket" aria-hidden="true">
+                <div class="ticket-stub">
+                  <span class="stub-day">16</span>
+                  <span class="stub-month">Jan</span>
+                  <span class="stub-time">15:00</span>
+                </div>
+                <div class="ticket-body">
+                  <div class="slip-top">
+                    <span class="room-plate">CSE-305</span>
+                    <span class="status status--green">Confirmed</span>
+                  </div>
+                  <p class="ticket-title">Competitive programming mock</p>
+                  <p class="ticket-meta">Nusrat Jahan · Seminar Room · 15:00–16:30</p>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <li class="flow-row">
+            <span class="flow-index mono">02</span>
+            <div class="flow-copy">
+              <h3>Allocate equipment</h3>
+              <p>Add projectors, computers or camera kits to a confirmed booking. The register shows what is in use, what came back, and which room holds each item.</p>
+              <ol class="flow-steps" aria-label="Equipment steps">
+                <li>Assign</li>
+                <li>In use</li>
+                <li>Returned</li>
+              </ol>
+            </div>
+            <div class="flow-art">
+              <div class="flow-slip slip-pad" aria-hidden="true">
+                <div class="slip-head">
+                  <span class="mono">Booking 14 · CSE-301</span>
+                  <span class="status status--green">Confirmed</span>
+                </div>
+                <p class="slip-title">Teaching equipment for the session</p>
+                <ul class="equipment-lines">
+                  <li><span class="code-tag">UIU-EQ-0001</span><span class="equipment-name">Epson EB-1795F Projector</span><span class="equipment-state">Returned</span></li>
+                  <li><span class="code-tag">UIU-EQ-0007</span><span class="equipment-name">Logitech Rally Bar Video Kit</span><span class="equipment-state">In use</span></li>
+                </ul>
+              </div>
+            </div>
+          </li>
+
+          <li class="flow-row">
+            <span class="flow-index mono">03</span>
+            <div class="flow-copy">
+              <h3>Close a repair</h3>
+              <p>Report a fault from the room where it happened. Staff claim the request, post progress notes and mark it resolved; an administrator signs it off.</p>
+              <ol class="flow-steps" aria-label="Repair steps">
+                <li>Report</li>
+                <li>Assign</li>
+                <li>Resolve</li>
+                <li>Close</li>
+              </ol>
+            </div>
+            <div class="flow-art">
+              <div class="flow-slip slip-pad" aria-hidden="true">
+                <div class="slip-head">
+                  <span class="mono">Request 5 · BBA-405</span>
+                  <span class="status status--blue">In progress</span>
+                </div>
+                <p class="slip-title">Projector image flickers during lectures</p>
+                <div class="repair-meta">
+                  <span>Assigned to Rashed Karim</span>
+                  <span class="dot-sep">·</span>
+                  <span>Medium priority</span>
+                </div>
+                <div class="repair-track">
+                  <span class="is-done">Reported</span>
+                  <span class="is-done">Assigned</span>
+                  <span class="is-now">In progress</span>
+                  <span>Resolved</span>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="home-section home-roles" id="roles" aria-labelledby="rolesTitle">
+        <div class="roles-inner">
+          <div class="section-intro">
+            <div>
+              <p class="section-kicker">Roles</p>
+              <h2 id="rolesTitle">One campus, four desks</h2>
+            </div>
+            <p>Each account sees only the pages it needs. Navigation, server checks and the database role all follow the same rule.</p>
+          </div>
+
+          <div class="role-head" aria-hidden="true">
+            <span>Desk</span>
+            <span>What it can do</span>
+            <span>Starts at</span>
+          </div>
+          <ul class="role-list">
+            <li class="role-row">
+              <div class="role-name"><span class="avatar avatar--dark">SC</span><strong>Administrator</strong></div>
+              <p>Approves or rejects room requests, assigns equipment, manages facilities, people and reports, and signs off resolved repairs.</p>
+              <span class="role-start mono">Overview · Reports</span>
+            </li>
+            <li class="role-row">
+              <div class="role-name"><span class="avatar">FR</span><strong>Faculty</strong></div>
+              <p>Requests rooms for lectures and seminars, follows approvals, and reports faults from the room where they happen.</p>
+              <span class="role-start mono">Spaces · Bookings</span>
+            </li>
+            <li class="role-row">
+              <div class="role-name"><span class="avatar">NJ</span><strong>Student</strong></div>
+              <p>Requests rooms for study and society work, cancels an own request before the session, and reports room issues.</p>
+              <span class="role-start mono">Spaces · Bookings</span>
+            </li>
+            <li class="role-row">
+              <div class="role-name"><span class="avatar">RK</span><strong>Maintenance staff</strong></div>
+              <p>Picks up assigned repairs, posts progress updates and moves requests to resolved for administrator sign-off.</p>
+              <span class="role-start mono">Maintenance · Equipment</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="home-register" id="register" aria-labelledby="registerTitle">
+        <div class="register-inner">
+          <div class="register-copy">
+            <p class="section-kicker section-kicker--light">Behind the screens</p>
+            <h2 id="registerTitle">A database project under the desk</h2>
+            <p>Every table, rule and report comes from the course brief: 13 tables in third normal form, constraints that guard each state change, and triggers that write the audit log without being asked.</p>
+          </div>
+          <dl class="register-ledger" aria-label="Database facts">
+            <div class="ledger-item"><dt>Tables in the schema</dt><dd>13</dd></div>
+            <div class="ledger-item"><dt>Report queries</dt><dd>12</dd></div>
+            <div class="ledger-item"><dt>Triggers</dt><dd>5</dd></div>
+            <div class="ledger-item"><dt>Stored procedure</dt><dd>1</dd></div>
+            <div class="ledger-item"><dt>Indexes with plans</dt><dd>3</dd></div>
+            <div class="ledger-item"><dt>Database roles</dt><dd>3</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="home-close" aria-labelledby="closeTitle">
+        <div class="close-inner">
+          <div class="close-copy">
+            <p class="section-kicker">Open the desk</p>
+            <h2 id="closeTitle">Sign in with your university email</h2>
+            <p>Use a demo account to explore each role, or sign in with your own CampusFlow account.</p>
+          </div>
+          <a class="btn btn-primary" href="#/signin"><span>Sign in to CampusFlow</span><i data-lucide="arrow-right"></i></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="home-foot">
+      <div class="home-foot-inner">
+        <span>CampusFlow · United International University</span>
+        <span class="mono">Database Management Systems mini project</span>
+      </div>
+    </footer>
+  </section>
+
   <!-- Sign-in screen ------------------------------------------------------- -->
   <section id="authScreen" class="auth-screen" aria-labelledby="loginTitle" hidden>
     <div class="auth-art">
-      <a class="brand auth-brand" href="#/overview" aria-label="CampusFlow">
+      <a class="brand auth-brand" href="#/" aria-label="CampusFlow home">
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
           <rect x="2.75" y="2.75" width="26.5" height="26.5" rx="8" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width="1.5"/>
           <path d="M9 9h8v6H9zM17 9h6v14h-6zM9 15h8v8H9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
@@ -87,6 +403,7 @@
 
     <div class="auth-panel">
       <div class="auth-card">
+        <a class="auth-back" href="#/"><i data-lucide="arrow-left"></i><span>Back to home</span></a>
         <div class="auth-head">
           <h2 id="loginTitle">Sign in</h2>
           <p>Use your university email and password.</p>
