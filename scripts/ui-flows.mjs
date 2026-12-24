@@ -340,6 +340,7 @@ try {
     const navRoutes = await page.locator('.nav-item').evaluateAll((items) => items.map((item) => item.dataset.route));
     check(navRoutes.includes('bookings') && !navRoutes.includes('reports') && !navRoutes.includes('equipment'), 'Faculty navigation is not role-aware');
     await nav(page, 'spaces');
+    await page.locator('[data-book-room]').first().waitFor();
     check((await page.locator('[data-book-room]').count()) > 0, 'Faculty cannot see Book room actions');
     await logout(page);
   });

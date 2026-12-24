@@ -62,7 +62,7 @@ The database design focuses on:
 | **Category** | Database Management System |
 | **Database** | PostgreSQL 16+ |
 | **Duration** | 12 Weeks |
-| **Team Size** | 3 Members |
+| **Team Size** | 4 Members |
 | **Status** | In Development |
 
 ---
